@@ -24,3 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "kcp-logger"
 include(":app")
+include(":debuglog-annotations")
+include(":debuglog-compiler-plugin")
+include(":debuglog-gradle-plugin")
