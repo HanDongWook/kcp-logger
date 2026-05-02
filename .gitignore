@@ -1,15 +1,20 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
 .DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+
+# IDE 자동 생성/로컬 상태 파일 무시
+.idea/*
+
+# 단, 공유가 필요한 파일은 예외
+!.idea/inspectionProfiles/
+!.idea/vcs.xml
+!.idea/codeStyles/
+!.idea/runConfigurations/
+!.idea/fileTemplates/
+!.idea/dictionaries/
