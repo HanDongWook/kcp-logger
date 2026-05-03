@@ -23,7 +23,11 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "kcp-logger"
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 include(":app")
+
 include(":debuglog:annotations")
 include(":debuglog:compiler-plugin")
 include(":debuglog:gradle-plugin")
