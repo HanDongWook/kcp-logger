@@ -1,3 +1,5 @@
+import com.dongwook.debuglog.gradle.LogLevel
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -42,7 +44,7 @@ android {
 
 debugLog {
     enabled = true
-    logLevel = "INFO"
+    logLevel = LogLevel.INFO
 }
 
 dependencies {

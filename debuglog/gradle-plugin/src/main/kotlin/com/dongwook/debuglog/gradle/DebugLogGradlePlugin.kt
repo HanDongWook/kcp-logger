@@ -31,7 +31,7 @@ class DebugLogGradlePlugin : KotlinCompilerPluginSupportPlugin {
         return project.provider {
             listOf(
                 SubpluginOption(DebugLogPlugin.OPTION_ENABLED, ext.enabled.toString()),
-                SubpluginOption(DebugLogPlugin.OPTION_LOG_LEVEL, ext.logLevel)
+                SubpluginOption(DebugLogPlugin.OPTION_LOG_LEVEL, ext.logLevel.name)
             )
         }
     }
