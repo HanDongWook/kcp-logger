@@ -1,5 +1,6 @@
 package com.dongwook.debuglog.compiler
 
+import com.dongwook.debuglog.LogLevel
 import org.jetbrains.kotlin.compiler.plugin.AbstractCliOption
 import org.jetbrains.kotlin.compiler.plugin.CliOption
 import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
@@ -32,8 +33,15 @@ class DebugLogCommandLineProcessor : CommandLineProcessor {
         configuration: CompilerConfiguration
     ) {
         when (option.optionName) {
-            DebugLogPlugin.OPTION_ENABLED -> configuration.put(DebugLogConfigurationKeys.ENABLED, value.toBoolean())
-            DebugLogPlugin.OPTION_LOG_LEVEL -> configuration.put(DebugLogConfigurationKeys.LOG_LEVEL, LogLevel.fromString(value))
+            DebugLogPlugin.OPTION_ENABLED -> configuration.put(
+                DebugLogConfigurationKeys.ENABLED,
+                value.toBoolean()
+            )
+
+            DebugLogPlugin.OPTION_LOG_LEVEL -> configuration.put(
+                DebugLogConfigurationKeys.LOG_LEVEL,
+                LogLevel.fromString(value)
+            )
         }
     }
 }

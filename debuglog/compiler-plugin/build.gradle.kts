@@ -11,6 +11,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(projects.debuglog.annotations)
     compileOnly(libs.kotlin.compiler.embeddable)
 }
 

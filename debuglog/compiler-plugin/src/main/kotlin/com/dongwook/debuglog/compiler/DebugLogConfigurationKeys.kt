@@ -1,6 +1,7 @@
 package com.dongwook.debuglog.compiler
 
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
+import com.dongwook.debuglog.LogLevel
 
 object DebugLogConfigurationKeys {
     val ENABLED: CompilerConfigurationKey<Boolean> =

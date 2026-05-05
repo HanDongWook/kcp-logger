@@ -3,7 +3,7 @@ package com.dongwook.debuglog.compiler.ir
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import com.dongwook.debuglog.compiler.LogLevel
+import com.dongwook.debuglog.LogLevel
 
 /**
  * IR 코드 생성 확장의 진입점.

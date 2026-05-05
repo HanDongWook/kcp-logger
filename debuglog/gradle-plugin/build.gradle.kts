@@ -8,7 +8,13 @@ kotlin {
     jvmToolchain(11)
 }
 
+java {
+    // 배포 시 KDoc 주석이 포함된 소스 코드도 함께 패키징하도록 지시합니다.
+    withSourcesJar()
+}
+
 dependencies {
+    implementation(projects.debuglog.annotations)
     implementation(libs.kotlin.gradle.plugin.api)
     compileOnly(projects.debuglog.compilerPlugin)
 }
@@ -28,13 +34,14 @@ val generateBuildConfig by tasks.registering {
     val pluginGroup = project.group.toString()
     val pluginVersion = project.version.toString()
     val outputDir = generatedSourceDir.get().asFile
-    
+
     outputs.dir(outputDir)
-    
+
     doLast {
         val file = File(outputDir, "com/dongwook/debuglog/gradle/BuildConfig.kt")
         file.parentFile.mkdirs()
-        file.writeText("""
+        file.writeText(
+            """
             package com.dongwook.debuglog.gradle
             
             internal object BuildConfig {
@@ -42,7 +49,8 @@ val generateBuildConfig by tasks.registering {
                 const val ARTIFACT_ID = "compiler-plugin"
                 const val VERSION = "$pluginVersion"
             }
-        """.trimIndent())
+        """.trimIndent()
+        )
     }
 }
 
