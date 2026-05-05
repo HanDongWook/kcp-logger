@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     `java-gradle-plugin`
+    `maven-publish`
 }
 
 kotlin {
@@ -20,9 +21,6 @@ gradlePlugin {
         }
     }
 }
-
-group = providers.gradleProperty("DEBUG_LOG_GROUP").get()
-version = providers.gradleProperty("DEBUG_LOG_VERSION").get()
 
 val generatedSourceDir = layout.buildDirectory.dir("generated/source/buildConfig/main")
 
