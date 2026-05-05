@@ -1,24 +1,27 @@
 package com.dongwook.debuglog.compiler.ir
 
+import com.dongwook.debuglog.LogLevel
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.ir.IrStatement
-import org.jetbrains.kotlin.ir.builders.irBlockBody
-import org.jetbrains.kotlin.ir.builders.irBlock
-import org.jetbrains.kotlin.ir.builders.irCall
-import org.jetbrains.kotlin.ir.builders.irString
-import org.jetbrains.kotlin.ir.builders.irConcat
-import org.jetbrains.kotlin.ir.builders.irGet
+import org.jetbrains.kotlin.ir.builders.*
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.impl.IrVariableImpl
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.impl.IrCatchImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrThrowImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrTryImpl
+import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+import org.jetbrains.kotlin.ir.symbols.impl.IrVariableSymbolImpl
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
+import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import com.dongwook.debuglog.LogLevel
-import org.jetbrains.kotlin.ir.expressions.impl.IrTryImpl
-import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 
 private val DEBUG_LOG_FQ_NAME = FqName("com.dongwook.debuglog.DebugLog")
 
@@ -28,9 +31,6 @@ class DebugLogTransformer(
     private val logLevel: LogLevel
 ) : IrElementTransformerVoid() {
 
-    /**
-     * println(Any?) 오버로드를 조회.
-     */
     private val printlnFunction = pluginContext.finderForBuiltins().findFunctions(
         CallableId(FqName("kotlin.io"), Name.identifier("println"))
     ).single {
@@ -46,14 +46,12 @@ class DebugLogTransformer(
             ?: return super.visitSimpleFunction(declaration)
 
         declaration.body = DeclarationIrBuilder(pluginContext, declaration.symbol).irBlockBody {
-            // 진입 로그
+            // 1. Entering Log
             +irCall(printlnFunction).apply {
                 arguments[0] = irConcat().apply {
-                    arguments.add(irString("[$logLevel] Entering ${declaration.name}("))
+                    arguments.add(irString("⇢ ${declaration.name}("))
                     declaration.parameters.forEachIndexed { index, param ->
-                        if (index > 0) {
-                            arguments.add(irString(", "))
-                        }
+                        if (index > 0) arguments.add(irString(", "))
                         arguments.add(irString("${param.name}="))
                         arguments.add(irGet(param))
                     }
@@ -61,24 +59,89 @@ class DebugLogTransformer(
                 }
             }
 
-            // 원래 함수 본문과 퇴출 로그를 try-finally로 감싸기
+            // 2. Intercept Returns
+            originalBody.transformChildrenVoid(object : IrElementTransformerVoid() {
+                override fun visitReturn(expression: IrReturn): IrExpression {
+                    if (expression.returnTargetSymbol != declaration.symbol) return super.visitReturn(
+                        expression
+                    )
+
+                    return irBlock(resultType = expression.type) {
+                        val resultValue = expression.value
+                        if (declaration.returnType == pluginContext.irBuiltIns.unitType) {
+                            +irCall(printlnFunction).apply {
+                                arguments[0] = irString("⇠ ${declaration.name} (finished)")
+                            }
+                            +expression
+                        } else {
+                            val temp = irTemporary(resultValue)
+                            +irCall(printlnFunction).apply {
+                                arguments[0] = irConcat().apply {
+                                    arguments.add(irString("⇠ ${declaration.name} returning="))
+                                    arguments.add(irGet(temp))
+                                }
+                            }
+                            +irReturn(irGet(temp))
+                        }
+                    }
+                }
+            })
+
+            // 3. Fallthrough for Unit
+            if (declaration.returnType == pluginContext.irBuiltIns.unitType) {
+                originalBody.statements.add(
+                    irCall(printlnFunction).apply {
+                        arguments[0] = irString("⇠ ${declaration.name} (finished)")
+                    }
+                )
+            }
+
+            // 4. Wrap with Try-Catch
+            val throwableType = pluginContext.irBuiltIns.throwableType
+            val catchParameter = IrVariableImpl(
+                startOffset, endOffset,
+                IrDeclarationOrigin.CATCH_PARAMETER,
+                IrVariableSymbolImpl(),
+                Name.identifier("e"),
+                throwableType,
+                isVar = false,
+                isConst = false,
+                isLateinit = false
+            ).apply {
+                parent = declaration
+            }
+
             val tryBlock = irBlock(resultType = declaration.returnType) {
                 for (statement in originalBody.statements) {
                     +statement
                 }
             }
 
-            val finallyBlock = irBlock(resultType = pluginContext.irBuiltIns.unitType) {
+            val catchBlock = irBlock(resultType = declaration.returnType) {
                 +irCall(printlnFunction).apply {
-                    arguments[0] = irString("[$logLevel] Exiting ${declaration.name}")
+                    arguments[0] = irString("✘ ${declaration.name} (Exiting due to Exception)")
                 }
+                +IrThrowImpl(
+                    startOffset, endOffset,
+                    pluginContext.irBuiltIns.nothingType,
+                    irGet(catchParameter)
+                )
             }
 
             +IrTryImpl(
-                startOffset, endOffset, declaration.returnType,
+                startOffset = startOffset,
+                endOffset = endOffset,
+                type = declaration.returnType,
                 tryResult = tryBlock,
-                catches = emptyList(),
-                finallyExpression = finallyBlock
+                catches = listOf(
+                    IrCatchImpl(
+                        startOffset,
+                        endOffset,
+                        catchParameter,
+                        catchBlock
+                    )
+                ),
+                finallyExpression = null
             )
         }
 
