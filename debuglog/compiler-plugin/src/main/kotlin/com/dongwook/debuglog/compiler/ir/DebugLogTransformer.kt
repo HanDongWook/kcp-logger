@@ -4,17 +4,20 @@ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.irBlockBody
+import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irString
+import org.jetbrains.kotlin.ir.builders.irConcat
+import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
-import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import com.dongwook.debuglog.compiler.LogLevel
+import org.jetbrains.kotlin.ir.expressions.impl.IrTryImpl
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 
 private val DEBUG_LOG_FQ_NAME = FqName("com.dongwook.debuglog.DebugLog")
@@ -43,33 +46,42 @@ class DebugLogTransformer(
             ?: return super.visitSimpleFunction(declaration)
 
         declaration.body = DeclarationIrBuilder(pluginContext, declaration.symbol).irBlockBody {
-            // 1. 진입 로그
+            // 진입 로그
             +irCall(printlnFunction).apply {
-                arguments[0] = irString(
-                    "[$logLevel] Entering ${declaration.name}(${formatParameters(declaration)})"
-                )
+                arguments[0] = irConcat().apply {
+                    arguments.add(irString("[$logLevel] Entering ${declaration.name}("))
+                    declaration.parameters.forEachIndexed { index, param ->
+                        if (index > 0) {
+                            arguments.add(irString(", "))
+                        }
+                        arguments.add(irString("${param.name}="))
+                        arguments.add(irGet(param))
+                    }
+                    arguments.add(irString(")"))
+                }
             }
 
-            // 2. 원래 함수 본문
-            for (statement in originalBody.statements) {
-                +statement
+            // 원래 함수 본문과 퇴출 로그를 try-finally로 감싸기
+            val tryBlock = irBlock(resultType = declaration.returnType) {
+                for (statement in originalBody.statements) {
+                    +statement
+                }
             }
 
-            // 3. 퇴출 로그
-            +irCall(printlnFunction).apply {
-                arguments[0] = irString("[$logLevel] Exiting ${declaration.name}")
+            val finallyBlock = irBlock(resultType = pluginContext.irBuiltIns.unitType) {
+                +irCall(printlnFunction).apply {
+                    arguments[0] = irString("[$logLevel] Exiting ${declaration.name}")
+                }
             }
+
+            +IrTryImpl(
+                startOffset, endOffset, declaration.returnType,
+                tryResult = tryBlock,
+                catches = emptyList(),
+                finallyExpression = finallyBlock
+            )
         }
 
         return super.visitSimpleFunction(declaration)
-    }
-
-    private fun formatParameters(function: IrSimpleFunction): String {
-        return function.parameters.joinToString(", ") { param ->
-            val typeName = param.type.classOrNull
-                ?.owner?.name?.asString()
-                ?: "Unknown"
-            "${param.name}: $typeName"
-        }
     }
 }
