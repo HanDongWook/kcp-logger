@@ -8,6 +8,8 @@
 .cxx
 local.properties
 
+.kotlin/
+
 # IDE 자동 생성/로컬 상태 파일 무시
 .idea/*
 
